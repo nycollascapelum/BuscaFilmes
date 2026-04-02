@@ -1,0 +1,19 @@
+# Pastas de dependências
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Pastas de build
+frontend/dist/
+frontend/build/
+backend/dist/
+
+# Variáveis de ambiente (Segurança!)
+.env
+frontend/.env
+backend/.env
+
+# Logs e outros
+npm-debug.log*
+yarn-error.log*
+.DS_Store
