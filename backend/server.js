@@ -4,15 +4,15 @@ const User = require("./models/User");
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const axios = require("axios"); // 👈 Adicionado Axios
 const perfilRoutes = require("./routes/perfil"); 
 const favoritosRoutes = require("./routes/favoritos");
 
 require("dotenv").config();
 
-// ✅ Secret via variável de ambiente — nunca hardcode
 const SECRET = process.env.JWT_SECRET;
 if (!SECRET) {
-  console.error("ERRO: JWT_SECRET não definido nas variáveis de ambiente.");
+  console.error("ERRO: JWT_SECRET não definido.");
   process.exit(1);
 }
 
@@ -20,7 +20,15 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
-app.use("/favoritos", authMiddleware, favoritosRoutes);
+
+// --- Configuração do Axios para API Externa (Ex: TMDB) ---
+const tmdbApi = axios.create({
+  baseURL: "https://api.themoviedb.org/3",
+  params: {
+    api_key: process.env.TMDB_API_KEY, // Defina isso no seu .env
+    language: "pt-BR"
+  }
+});
 
 // Conexão com MongoDB
 mongoose
@@ -28,14 +36,11 @@ mongoose
   .then(() => console.log("MongoDB conectado"))
   .catch((err) => console.error("Erro ao conectar MongoDB:", err));
 
-// ✅ Middleware de autenticação
+// ✅ Middleware de autenticação (mantido conforme seu código)
 function authMiddleware(req, res, next) {
   const authHeader = req.headers["authorization"];
-  const token = authHeader && authHeader.split(" ")[1]; // formato: Bearer token
-
-  if (!token) {
-    return res.status(401).json({ message: "Token não fornecido" });
-  }
+  const token = authHeader && authHeader.split(" ")[1];
+  if (!token) return res.status(401).json({ message: "Token não fornecido" });
 
   try {
     const decoded = jwt.verify(token, SECRET);
@@ -44,29 +49,6 @@ function authMiddleware(req, res, next) {
   } catch (err) {
     return res.status(403).json({ message: "Token inválido ou expirado" });
   }
-}
-
-// ✅ Validação básica de entrada
-function validateEmailAndPassword(req, res) {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    res.status(400).json({ message: "Email e senha são obrigatórios" });
-    return false;
-  }
-
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    res.status(400).json({ message: "Email inválido" });
-    return false;
-  }
-
-  if (password.length < 6) {
-    res.status(400).json({ message: "A senha deve ter pelo menos 6 caracteres" });
-    return false;
-  }
-
-  return true;
 }
 
 // Registro
@@ -127,6 +109,7 @@ app.post("/login", async (req, res) => {
 
 // ✅ Rotas de perfil protegidas
 app.use("/perfil", authMiddleware, perfilRoutes);
+app.use("/favoritos", authMiddleware, favoritosRoutes);
 
 // Iniciar servidor
 const PORT = process.env.PORT || 5000;

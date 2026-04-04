@@ -1,33 +1,53 @@
 import { useEffect, useState } from "react";
+import axios from "axios"; // 1. Importar Axios
 import Section from "../components/Section";
 
-const API_KEY =import.meta.env.VITE_TMDB_API_KEY;
+const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const BASE_URL = "https://api.themoviedb.org/3";
 
+// ✅ Criando uma instância do Axios para evitar repetição de código
+const tmdb = axios.create({
+  baseURL: BASE_URL,
+  params: {
+    api_key: API_KEY,
+    language: "pt-BR",
+  },
+});
+
 async function fetchFilmes(generoId = "") {
-  const filtro = generoId ? `&with_genres=${generoId}` : "";
+  // Configuração de filtro opcional
+  const paramsAdicionais = generoId ? { with_genres: generoId } : {};
 
-  const [populares, emAlta, melhores, lancamentos] = await Promise.all([
-    fetch(`${BASE_URL}/discover/movie?api_key=${API_KEY}&language=pt-BR&sort_by=popularity.desc${filtro}`).then((r) => r.json()),
-    fetch(`${BASE_URL}/discover/movie?api_key=${API_KEY}&language=pt-BR&sort_by=vote_count.desc${filtro}`).then((r) => r.json()),
-    fetch(`${BASE_URL}/discover/movie?api_key=${API_KEY}&language=pt-BR&sort_by=vote_average.desc&vote_count.gte=1000${filtro}`).then((r) => r.json()),
-    fetch(`${BASE_URL}/discover/movie?api_key=${API_KEY}&language=pt-BR&primary_release_date.gte=2024-01-01&primary_release_date.lte=${new Date().toISOString().split("T")[0]}&sort_by=release_date.desc${filtro}`).then((r) => r.json()),
-  ]);
+  try {
+    const [populares, emAlta, melhores, lancamentos] = await Promise.all([
+      tmdb.get("/discover/movie", { params: { ...paramsAdicionais, sort_by: "popularity.desc" } }),
+      tmdb.get("/discover/movie", { params: { ...paramsAdicionais, sort_by: "vote_count.desc" } }),
+      tmdb.get("/discover/movie", { params: { ...paramsAdicionais, sort_by: "vote_average.desc", "vote_count.gte": 1000 } }),
+      tmdb.get("/discover/movie", { 
+        params: { 
+          ...paramsAdicionais, 
+          "primary_release_date.gte": "2024-01-01",
+          "primary_release_date.lte": new Date().toISOString().split("T")[0],
+          sort_by: "release_date.desc" 
+        } 
+      }),
+    ]);
 
-  return {
-    populares: populares.results || [],
-    emAlta: emAlta.results || [],
-    melhores: melhores.results || [],
-    lancamentos: lancamentos.results || [],
-  };
+    return {
+      populares: populares.data.results || [],
+      emAlta: emAlta.data.results || [],
+      melhores: melhores.data.results || [],
+      lancamentos: lancamentos.data.results || [],
+    };
+  } catch (error) {
+    console.error("Erro no Axios:", error);
+    throw error;
+  }
 }
 
 async function fetchGeneros() {
-  const res = await fetch(
-    `${BASE_URL}/genre/movie/list?api_key=${API_KEY}&language=pt-BR`
-  );
-  const data = await res.json();
-  return data.genres || [];
+  const response = await tmdb.get("/genre/movie/list");
+  return response.data.genres || [];
 }
 
 function Filmes() {
@@ -37,12 +57,10 @@ function Filmes() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // ✅ Carrega gêneros uma vez
   useEffect(() => {
     fetchGeneros().then(setGeneros).catch(console.error);
   }, []);
 
-  // ✅ Recarrega filmes quando o gênero muda
   useEffect(() => {
     async function carregar() {
       setLoading(true);
@@ -61,11 +79,9 @@ function Filmes() {
 
   return (
     <div className="bg-black min-h-screen pt-20 pb-10">
-      {/* Título */}
       <div className="px-4 md:px-8 mb-6">
         <h1 className="text-white text-3xl font-bold mb-4">Filmes</h1>
 
-        {/* ✅ Filtro por gênero */}
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={() => setGeneroSelecionado("")}
@@ -93,7 +109,6 @@ function Filmes() {
         </div>
       </div>
 
-      {/* Conteúdo */}
       {loading ? (
         <div className="flex items-center justify-center h-64">
           <p className="text-white text-lg">Carregando...</p>

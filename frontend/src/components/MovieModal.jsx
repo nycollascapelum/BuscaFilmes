@@ -1,19 +1,24 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom"; // 1. Importação necessária
 import { motion, AnimatePresence } from "framer-motion";
 import { FiX, FiStar } from "react-icons/fi";
 import { CgPlayButtonO } from "react-icons/cg";
 import TrailerModal from "./TrailerModal";
 import { fetchTrailer } from "../services/tmdb";
+import { useFavoritos } from "../context/FavoritosContext";
 
 const BACKDROP_URL = "https://image.tmdb.org/t/p/original";
 const PROFILE_URL = "https://image.tmdb.org/t/p/w185";
 const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 
-
 async function fetchMovieDetails(id, type) {
   const [details, credits] = await Promise.all([
-    fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${API_KEY}&language=pt-BR`).then((r) => r.json()),
-    fetch(`https://api.themoviedb.org/3/${type}/${id}/credits?api_key=${API_KEY}&language=pt-BR`).then((r) => r.json()),
+    fetch(
+      `https://api.themoviedb.org/3/${type}/${id}?api_key=${API_KEY}&language=pt-BR`,
+    ).then((r) => r.json()),
+    fetch(
+      `https://api.themoviedb.org/3/${type}/${id}/credits?api_key=${API_KEY}&language=pt-BR`,
+    ).then((r) => r.json()),
   ]);
   return { details, credits };
 }
@@ -25,21 +30,25 @@ function MovieModal({ movie, onClose }) {
   const [trailerAberto, setTrailerAberto] = useState(false);
   const [loadingTrailer, setLoadingTrailer] = useState(false);
   const [loading, setLoading] = useState(true);
-
   const type = movie.title ? "movie" : "tv";
+  const { isFavorito, toggleFavorito } = useFavoritos();
+  const favorito = isFavorito(movie.id);
+
 
   useEffect(() => {
-    const handleKey = (e) => { if (e.key === "Escape") onClose(); };
+    const handleKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [onClose]);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = ""; };
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, []);
-
-  
 
   useEffect(() => {
     async function carregar() {
@@ -60,8 +69,10 @@ function MovieModal({ movie, onClose }) {
     setLoadingTrailer(true);
     try {
       const key = await fetchTrailer(movie.id, type);
-      if (key) { setTrailerKey(key); setTrailerAberto(true); }
-      else alert("Trailer não disponível para este título.");
+      if (key) {
+        setTrailerKey(key);
+        setTrailerAberto(true);
+      } else alert("Trailer não disponível para este título.");
     } catch (err) {
       alert("Erro ao buscar trailer.");
     } finally {
@@ -73,22 +84,34 @@ function MovieModal({ movie, onClose }) {
   const backdrop = details?.backdrop_path
     ? `${BACKDROP_URL}${details.backdrop_path}`
     : movie.backdrop_path
-    ? `${BACKDROP_URL}${movie.backdrop_path}`
-    : null;
+      ? `${BACKDROP_URL}${movie.backdrop_path}`
+      : null;
 
-  const ano = (details?.release_date || details?.first_air_date || "").slice(0, 4);
+  const ano = (details?.release_date || details?.first_air_date || "").slice(
+    0,
+    4,
+  );
   const nota = details?.vote_average?.toFixed(1);
-  const generos = details?.genres?.slice(0, 3).map((g) => g.name).join(" • ");
+  const generos = details?.genres
+    ?.slice(0, 3)
+    .map((g) => g.name)
+    .join(" • ");
   const duracao = details?.runtime
     ? `${Math.floor(details.runtime / 60)}h ${details.runtime % 60}min`
     : details?.episode_run_time?.[0]
-    ? `${details.episode_run_time[0]}min por ep.`
-    : null;
+      ? `${details.episode_run_time[0]}min por ep.`
+      : null;
 
-  return (
+  // 2. Criamos o conteúdo do modal em uma constante
+  const modalContent = (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 z-[9999] flex items-center justify-center p-4 touch-none" // Adicionado z-index maior e touch-none
+        style={{ touchAction: "none" }} // Impede gestos do navegador
+        // Bloqueia qualquer tentativa de clique/arraste de chegar no fundo
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onDragStart={(e) => e.preventDefault()}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -101,9 +124,10 @@ function MovieModal({ movie, onClose }) {
           animate={{ opacity: 1 }}
         />
 
-        {/* Modal com scale + fade */}
+        {/* Modal Card */}
         <motion.div
-          className="relative z-10 bg-neutral-900 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl"
+          className="relative z-[10000] bg-neutral-900 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl"
+          onClick={(e) => e.stopPropagation()} // Impede que o clique no conteúdo feche o modal ou arraste o fundo
           initial={{ opacity: 0, scale: 0.85, y: 40 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.85, y: 40 }}
@@ -119,7 +143,6 @@ function MovieModal({ movie, onClose }) {
             <FiX size={20} />
           </motion.button>
 
-          {/* Backdrop */}
           {backdrop && (
             <div className="relative w-full h-48 sm:h-64 overflow-hidden rounded-t-xl">
               <motion.img
@@ -133,46 +156,70 @@ function MovieModal({ movie, onClose }) {
               <div className="absolute inset-0 bg-gradient-to-t from-neutral-900 to-transparent" />
             </div>
           )}
-
-          {/* Conteúdo */}
           <div className="p-6 flex flex-col gap-4">
             {loading ? (
-              <motion.p
-                className="text-gray-400 text-center"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-              >
+              <motion.p className="text-gray-400 text-center">
                 Carregando...
               </motion.p>
             ) : (
-              <motion.div
-                className="flex flex-col gap-4"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-              >
+              <motion.div className="flex flex-col gap-4">
                 <div>
-                  <h2 className="text-white text-2xl font-bold mb-1">{title}</h2>
-                  <div className="flex flex-wrap gap-2 text-sm text-gray-400 mb-2">
+                  <h2 className="text-white text-2xl font-bold mb-1">
+                    {title}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-gray-400 mb-2">
                     {ano && <span>{ano}</span>}
                     {duracao && <span>• {duracao}</span>}
+
                     {nota && (
-                      <span className="flex items-center gap-1 text-yellow-400">
-                        <FiStar size={14} /> {nota}
-                      </span>
+                      <>
+                        {/* Exibe a nota com o separador igual aos outros */}
+                        <span>• {nota}</span>
+
+                        {/* Botão de favorito agindo como span */}
+                        <motion.span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorito(movie);
+                          }}
+                          className="z-10 cursor-pointer inline-flex items-center justify-center p-1"
+                          whileTap={{ scale: 0.9 }} // Efeito de clique mais natural
+                          whileHover={{ scale: 1.2 }}
+                        >
+                          {favorito ? (
+                            <FiStar
+                              size={16}
+                              className="text-yellow-400"
+                              fill="currentColor"
+                            />
+                          ) : (
+                            <FiStar
+                              size={16}
+                              className="text-white"
+                              fill="none"
+                            />
+                          )}
+                        </motion.span>
+                      </>
                     )}
                   </div>
-                  {generos && <p className="text-red-500 text-sm font-medium">{generos}</p>}
+                  {generos && (
+                    <p className="text-red-500 text-sm font-medium">
+                      {generos}
+                    </p>
+                  )}
                 </div>
 
                 {details?.overview && (
-                  <p className="text-gray-300 text-sm leading-relaxed">{details.overview}</p>
+                  <p className="text-gray-300 text-sm leading-relaxed">
+                    {details.overview}
+                  </p>
                 )}
 
                 <motion.button
                   onClick={handleTrailer}
                   disabled={loadingTrailer}
-                  className="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold py-2 rounded transition-colors duration-200"
+                  className="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold py-2 rounded"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
@@ -182,15 +229,14 @@ function MovieModal({ movie, onClose }) {
 
                 {elenco.length > 0 && (
                   <div>
-                    <h3 className="text-white font-bold mb-3">Elenco Principal</h3>
+                    <h3 className="text-white font-bold mb-3">
+                      Elenco Principal
+                    </h3>
                     <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
                       {elenco.map((ator, i) => (
                         <motion.div
                           key={ator.id}
                           className="flex-shrink-0 w-16 text-center"
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: i * 0.05 }}
                         >
                           {ator.profile_path ? (
                             <img
@@ -203,8 +249,12 @@ function MovieModal({ movie, onClose }) {
                               <span className="text-gray-500 text-xs">?</span>
                             </div>
                           )}
-                          <p className="text-white text-xs font-medium leading-tight line-clamp-2">{ator.name}</p>
-                          <p className="text-gray-500 text-xs line-clamp-1">{ator.character}</p>
+                          <p className="text-white text-xs font-medium line-clamp-2">
+                            {ator.name}
+                          </p>
+                          <p className="text-gray-500 text-xs line-clamp-1">
+                            {ator.character}
+                          </p>
                         </motion.div>
                       ))}
                     </div>
@@ -217,10 +267,16 @@ function MovieModal({ movie, onClose }) {
       </motion.div>
 
       {trailerAberto && (
-        <TrailerModal trailerKey={trailerKey} onClose={() => setTrailerAberto(false)} />
+        <TrailerModal
+          trailerKey={trailerKey}
+          onClose={() => setTrailerAberto(false)}
+        />
       )}
     </AnimatePresence>
   );
+
+  // 3. Retornamos o Portal para o body
+  return createPortal(modalContent, document.body);
 }
 
 export default MovieModal;

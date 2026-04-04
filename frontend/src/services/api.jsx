@@ -1,106 +1,101 @@
+import axios from "axios";
+
 const API_URL = import.meta.env.VITE_API_URL;
-;
 
-// ✅ Função auxiliar para tratar erros de rede
-async function handleResponse(response) {
-  // ✅ Token expirado ou inválido — redireciona para login
-  if (response.status === 401 || response.status === 403) {
-    localStorage.removeItem("token");
-    localStorage.removeItem("email");
-    localStorage.removeItem("foto");
-    window.location.href = "/login";
-    return;
+// ✅ Criando instância centralizada
+const api = axios.create({
+  baseURL: API_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+// ✅ INTERCEPTOR DE REQUISIÇÃO: Envia o token automaticamente
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("token");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
+  return config;
+});
 
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.message || "Erro no servidor");
+// ✅ INTERCEPTOR DE RESPOSTA: O "Cérebro" do Refresh Token
+api.interceptors.response.use(
+  (response) => response, // Se a resposta for OK (2xx), apenas retorna
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Se o erro for 401/403 e ainda não tentamos o retry
+    if ((error.response?.status === 401 || error.response?.status === 403) && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      const refreshToken = localStorage.getItem("refreshToken");
+      if (refreshToken) {
+        try {
+          // Tenta renovar o token
+          const resp = await axios.post(`${API_URL}/refresh`, { refreshToken });
+          
+          const { token, refreshToken: newRefreshToken } = resp.data;
+          localStorage.setItem("token", token);
+          localStorage.setItem("refreshToken", newRefreshToken);
+
+          // Atualiza o header da requisição que falhou e tenta de novo
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+          return api(originalRequest); 
+        } catch (refreshError) {
+          // Se o refresh token também falhou, desloga o usuário
+          localStorage.clear();
+          window.location.href = "/login?expired=true";
+          return Promise.reject(refreshError);
+        }
+      }
+    }
+
+    // Tratamento de erro amigável para falta de conexão
+    if (!error.response) {
+      return Promise.reject(new Error("Não foi possível conectar ao servidor."));
+    }
+
+    return Promise.reject(error.response.data || new Error("Erro no servidor"));
   }
-  return data;
-}
+);
 
-// ✅ Login
+/* --- FUNÇÕES DE EXPORTAÇÃO --- */
+
+// ✅ Login (Salva os tokens)
 export async function loginRequest(email, password) {
-  try {
-    const response = await fetch(`${API_URL}/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-
-    if (response.status === 401) return null; // ← intercepta antes do handleResponse
-
-    return await handleResponse(response);
-  } catch (err) {
-    if (err.message === "Failed to fetch") {
-      throw new Error("Não foi possível conectar ao servidor. Tente novamente.");
-    }
-    throw err;
+  const response = await api.post("/login", { email, password });
+  const { token, refreshToken } = response.data;
+  
+  if (token && refreshToken) {
+    localStorage.setItem("token", token);
+    localStorage.setItem("refreshToken", refreshToken);
   }
+  return response.data;
 }
 
-// ✅ Registro
-export async function registerRequest(email, password) {
-  try {
-    const response = await fetch(`${API_URL}/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    return await handleResponse(response);
-  } catch (err) {
-    if (err.message === "Failed to fetch") {
-      throw new Error("Não foi possível conectar ao servidor. Tente novamente.");
-    }
-    throw err;
-  }
-}
-
-// ✅ Requisição autenticada (rotas protegidas)
-export async function authRequest(endpoint, token, options = {}) {
-  try {
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...options.headers,
-      },
-    });
-    return await handleResponse(response);
-  } catch (err) {
-    if (err.message === "Failed to fetch") {
-      throw new Error("Não foi possível conectar ao servidor. Tente novamente.");
-    }
-    throw err;
-  }
-}
-
-// ✅ Buscar perfil
-export async function getPerfil(token) {
-  return authRequest("/perfil", token);
+// ✅ Buscar perfil (Não precisa mais passar o token manualmente!)
+export async function getPerfil() {
+  const response = await api.get("/perfil");
+  return response.data;
 }
 
 // ✅ Alterar email
-export async function alterarEmail(token, email) {
-  return authRequest("/perfil/email", token, {
-    method: "PUT",
-    body: JSON.stringify({ email }),
-  });
+export async function alterarEmail(email) {
+  const response = await api.put("/perfil/email", { email });
+  return response.data;
 }
 
 // ✅ Alterar senha
-export async function alterarSenha(token, senhaAtual, novaSenha) {
-  return authRequest("/perfil/senha", token, {
-    method: "PUT",
-    body: JSON.stringify({ senhaAtual, novaSenha }),
-  });
+export async function alterarSenha(senhaAtual, novaSenha) {
+  const response = await api.put("/perfil/senha", { senhaAtual, novaSenha });
+  return response.data;
 }
 
 // ✅ Alterar foto
-export async function alterarFoto(token, foto) {
-  return authRequest("/perfil/foto", token, {
-    method: "PUT",
-    body: JSON.stringify({ foto }),
-  });
+export async function alterarFoto(foto) {
+  const response = await api.put("/perfil/foto", { foto });
+  return response.data;
 }
+
+export default api;
