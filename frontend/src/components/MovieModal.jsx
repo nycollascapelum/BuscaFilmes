@@ -34,7 +34,6 @@ function MovieModal({ movie, onClose }) {
   const { isFavorito, toggleFavorito } = useFavoritos();
   const favorito = isFavorito(movie.id);
 
-
   useEffect(() => {
     const handleKey = (e) => {
       if (e.key === "Escape") onClose();
@@ -276,7 +275,16 @@ function MovieModal({ movie, onClose }) {
   );
 
   // 3. Retornamos o Portal para o body
-  return createPortal(modalContent, document.body);
+  return createPortal(
+    trailerAberto ? (
+      <TrailerModal
+        trailerKey={trailerKey}
+        onClose={() => setTrailerAberto(false)}
+      />
+    ) : (
+      modalContent
+    ),
+    document.body,
+  );
 }
-
 export default MovieModal;
