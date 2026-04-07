@@ -4,7 +4,7 @@ import { FiGithub, FiInstagram, FiLinkedin } from "react-icons/fi";
 const socialLinks = [
   { href: "https://github.com/seu-user", icon: <FiGithub size={20} />, label: "GitHub" },
   { href: "https://instagram.com/seu-user", icon: <FiInstagram size={20} />, label: "Instagram" },
-  { href: "https://linkedin.com/in/seu-user", icon: <FiLinkedin size={20} />, label: "LinkedIn" },
+  { href: "https://www.linkedin.com/in/nycollas-capelum-8b6a8723b", icon: <FiLinkedin size={20} />, label: "LinkedIn" },
 ];
 
 function Footer() {
