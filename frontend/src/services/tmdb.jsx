@@ -26,20 +26,30 @@ export async function fetchTMDB(endpoint) {
     throw new Error("Erro ao carregar filmes/séries");
   }
 }
-
 /**
  * Busca os dados da Home
  * Note que agora os endpoints não precisam da concatenação manual da chave e idioma
  */
 export async function fetchHome() {
-  const [populares, emAlta, lancamentos, series] = await Promise.all([
-    fetchTMDB("/movie/popular"),
-    fetchTMDB("/trending/movie/week"),
-    fetchTMDB("/movie/now_playing"),
-    fetchTMDB("/tv/popular"),
-  ]);
+  console.log("Iniciando busca de dados da Home..."); // Adicione isso
+  try {
+    const [populares, emAlta, lancamentos, series] = await Promise.all([
+      tmdb.get("/movie/popular"),
+      tmdb.get("/trending/movie/week"),
+      tmdb.get("/movie/now_playing"),
+      tmdb.get("/tv/popular"),
+    ]);
 
-  return { populares, emAlta, lancamentos, series };
+    return {
+      populares: populares.data.results || [],
+      emAlta: emAlta.data.results || [],
+      lancamentos: lancamentos.data.results || [],
+      series: series.data.results || [],
+    };
+  } catch (error) {
+    console.error("Erro detalhado no fetchHome:", error.response?.data || error.message);
+    throw error;
+  }
 }
 
 /**

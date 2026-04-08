@@ -3,7 +3,7 @@ import Banner from "../components/Banner";
 import Section from "../components/Section";
 import { fetchHome } from "../services/tmdb";
 
-function Home() {
+function Home() { 
   const [populares, setPopulares] = useState([]);
   const [emAlta, setEmAlta] = useState([]);
   const [lancamentos, setLancamentos] = useState([]);
@@ -12,24 +12,23 @@ function Home() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    async function carregarDados() {
-      try {
-        const { populares, emAlta, lancamentos, series } = await fetchHome();
-
-        setPopulares(populares);
-        setEmAlta(emAlta);
-        setLancamentos(lancamentos);
-        setSeries(series);
-      } catch (err) {
-        console.error("Erro:", err);
-        setError("Não foi possível carregar os filmes. Tente novamente.");
-      } finally {
-        setLoading(false);
-      }
+  async function carregarDados() {
+    try {
+      const { populares, emAlta, lancamentos, series } = await fetchHome();
+      setPopulares(populares);
+      setEmAlta(emAlta);
+      setLancamentos(lancamentos);
+      setSeries(series);
+    } catch (err) {
+      console.error("Erro:", err);
+      setError("Não foi possível carregar os filmes. Tente novamente.");
+    } finally {
+      setLoading(false);
     }
+  }
 
-    carregarDados();
-  }, []);
+  carregarDados();
+}, []);
 
   if (loading) {
     return (
@@ -48,8 +47,7 @@ function Home() {
   }
 
   return (
-   <div className="bg-black min-h-screen pb-10 overflow-y-auto">
-      {/* ✅ Passa os populares para o Banner fazer o carrossel */}
+    <div className="bg-black min-h-screen pb-10 overflow-y-auto">
       <Banner movies={populares.slice(0, 8)} />
       <div className="mt-6">
         <Section title="Populares" movies={populares} />

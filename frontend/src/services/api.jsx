@@ -97,5 +97,16 @@ export async function alterarFoto(foto) {
   const response = await api.put("/perfil/foto", { foto });
   return response.data;
 }
+export async function logoutRequest() {
+  const refreshToken = localStorage.getItem("refreshToken");
+  try {
+    await api.post("/logout", { refreshToken });
+  } catch (err) {
+    console.error("Erro no logout:", err);
+  } finally {
+    localStorage.clear();
+    window.location.href = "/login";
+  }
+}
 
 export default api;

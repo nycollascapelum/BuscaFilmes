@@ -66,6 +66,7 @@ function Profile() {
   // Foto
   const [fotoLoading, setFotoLoading] = useState(false);
   const [fotoFeedback, setFotoFeedback] = useState({ message: "", type: "" });
+  const { atualizarFoto } = useAuth();
 
   // ✅ Carrega dados do perfil
   useEffect(() => {
@@ -132,24 +133,25 @@ function Profile() {
 
   // ✅ Salva foto no backend
   const handleAlterarFoto = async () => {
-    if (!fotoPreview || fotoPreview === perfil?.foto) {
-      setFotoFeedback({ message: "Selecione uma nova foto primeiro", type: "erro" });
-      return;
-    }
+  if (!fotoPreview || fotoPreview === perfil?.foto) {
+    setFotoFeedback({ message: "Selecione uma nova foto primeiro", type: "erro" });
+    return;
+  }
 
-    setFotoLoading(true);
-    setFotoFeedback({ message: "", type: "" });
-    try {
-      const data = await alterarFoto(user.token, fotoPreview);
-      setFotoFeedback({ message: data.message, type: "sucesso" });
-      login({ email: user.email, token: user.token, foto: fotoPreview });
-      setPerfil((prev) => ({ ...prev, foto: fotoPreview }));
-    } catch (err) {
-      setFotoFeedback({ message: err.message, type: "erro" });
-    } finally {
-      setFotoLoading(false);
-    }
-  };
+  setFotoLoading(true);
+  setFotoFeedback({ message: "", type: "" });
+
+  try {
+    const data = await alterarFoto(fotoPreview); // 👈 remove user.token
+    setFotoFeedback({ message: data.message, type: "sucesso" });
+    atualizarFoto(fotoPreview); // 👈 atualiza contexto e localStorage direto
+    setPerfil((prev) => ({ ...prev, foto: fotoPreview }));
+  } catch (err) {
+    setFotoFeedback({ message: err.message, type: "erro" });
+  } finally {
+    setFotoLoading(false);
+  }
+};
 
   const handleAlterarEmail = async () => {
     setEmailFeedback({ message: "", type: "" });

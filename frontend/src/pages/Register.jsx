@@ -14,7 +14,7 @@ function Register() {
         email,
         password,
       });
-      toast.error(res.data.message);
+      toast.success(res.data.message);
     } catch (err) {
       toast.error(err.response?.data?.message || "Erro no registro");
     }
